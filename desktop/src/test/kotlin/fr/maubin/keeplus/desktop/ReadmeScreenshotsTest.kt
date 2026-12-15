@@ -31,8 +31,6 @@ import fr.maubin.keeplus.link.NetworkId
 import fr.maubin.keeplus.sync.PcSync
 import fr.maubin.keeplus.ui.AppController
 import fr.maubin.keeplus.ui.AppScreen
-import fr.maubin.keeplus.ui.screens.IntroFrame
-import fr.maubin.keeplus.ui.screens.IntroState
 import fr.maubin.keeplus.ui.screens.UnlockScreen
 import fr.maubin.keeplus.ui.screens.VaultScreen
 import fr.maubin.keeplus.ui.theme.KeeColors
@@ -106,7 +104,7 @@ class ReadmeScreenshotsTest
 
 		// Téléphone : déverrouillage, liste, fiche, générateur.
 		capture("telephone-deverrouillage.png", 412, 892, 2f) {
-			UnlockScreen(null, null, false, null, { null }, {}, {}, inOnFinger = { null }, inReady = false)
+			UnlockScreen(null, null, false, null, { null }, {}, {}, inOnFinger = { null })
 		}
 		val vPhone  = demo()																	// appli du téléphone
 		capture("telephone-liste.png", 412, 892, 2f) { VaultScreen(vPhone, (vPhone.screen as AppScreen.Opened).vault, false) }
@@ -115,13 +113,6 @@ class ReadmeScreenshotsTest
 		vPhone.selected = null
 		vPhone.startNew()
 		capture("telephone-generateur.png", 412, 892, 2f) { VaultScreen(vPhone, (vPhone.screen as AppScreen.Opened).vault, false) }
-
-		// Animation d'ouverture : chute, impact, logo formé.
-		listOf(
-			"ouverture-1.png" to IntroState(fall = .45f),
-			"ouverture-2.png" to IntroState(fall = 1f, bounce = .075f, press = 1f, impact = 1f, carve = .2f),
-			"ouverture-3.png" to IntroState(fall = 1f, carve = 1f)
-		).forEach { (vName, vState) -> capture(vName, 412, 892, 1f) { IntroFrame(vState) } }
 
 		// PC : appairage d'un téléphone par QR code.
 		val vSync = PcSync(

@@ -124,14 +124,13 @@ fun KeePlusApp(
 							inOnDone    = inController::open,
 							inOnDemo    = { vScope.launch { inController.openDemo() } },
 							inOnFinger  = if (inController.biometricReady) inController::unlockWithBiometric else null,
-							inReady     = !inController.introPlaying,
 							inOnDevices = inDevices?.let { { inController.clearError(); inController.showDevices = true } }
 						)
 					}
 					is AppScreen.Opened -> VaultScreen(inController, vScreen.vault, vScreen.demo, inDevices, inSettings)
 				}
 			}
-			if (vOpened && !inController.introPlaying && !inController.offerBiometric) inController.updates?.let { UpdateDialog(it) }
+			if (vOpened && !inController.offerBiometric) inController.updates?.let { UpdateDialog(it) }
 			if (inController.offerBiometric && inController.screen is AppScreen.Opened)
 			{
 				BiometricOfferDialog(

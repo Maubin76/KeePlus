@@ -10,7 +10,10 @@ Produit :
   (app/src/main/res/mipmap-*/ic_launcher_*.png), version monochrome vectorielle
   (app/src/main/res/drawable/ic_launcher_monochrome.xml) ;
 - l'icône Windows, en carré arrondi : desktop/icons/keeplus.ico (exécutable) et
-  desktop/src/main/resources/icone.png (fenêtre, zone de notification).
+  desktop/src/main/resources/icone.png (fenêtre, zone de notification) ; le même carré
+  arrondi sert de logo au README (doc/images/logo.png) ;
+- les tracés du logo pour l'appli (ui/.../theme/LogoShape.kt), dessinés par Logo.kt : logo
+  des écrans, des cartes de saisie et de la fenêtre de mise à jour, bouclier flou du décor.
 
 Le rendu passe par Edge sans fenêtre (headless), sous Windows, puis Pillow réduit les images ;
 à relancer à la main seulement : python ci/icone.py
@@ -28,6 +31,7 @@ kRoot = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 kEdge = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 kDocs = os.path.join(kRoot, 'doc', 'design', 'icones')
 kRes  = os.path.join(kRoot, 'app', 'src', 'main', 'res')
+kKt   = os.path.join(kRoot, 'ui', 'src', 'commonMain', 'kotlin', 'fr', 'maubin', 'keeplus', 'ui', 'theme', 'LogoShape.kt')
 
 # Couleurs : gris à peine bleuté (HSL 240°, 4 %, 28 %), ombre 6 points plus sombre, crème.
 kGray   = '#45454A'
@@ -57,9 +61,9 @@ kPlusY      = 0.45		# centre du « + » (hauteur réduite)
 kPlusArm    = 6.6		# demi-longueur des branches
 kPlusHalf   = 1.6		# demi-épaisseur des branches
 
-# Ombre : copies du bouclier décalées à 45°, jusqu'au-delà du bord du calque Android.
-kShadowStep  = 0.2
-kShadowCount = 400
+# Ombre : bande à 45° entre l'épaule droite et le point du bas gauche où le contour est
+# parallèle à la diagonale, prolongée jusqu'au-delà du bord du calque Android.
+kShadowReach = 200.0
 
 # Icône adaptative Android : calque de 108 dp autour de la zone visible de 72 dp, soit de -25 à
 # 125 dans le repère 0..100 ; taille du calque en pixels par densité.
@@ -73,6 +77,7 @@ kRound    = 20
 kIcoSizes = (16, 24, 32, 48, 64, 128, 256)
 kIcoBare  = 24
 kWindow   = 256
+kReadme   = 512		# côté du logo du README
 
 
 def n(inValue):
@@ -161,11 +166,20 @@ def plus():
 	return polygon([(vCx + vDx, vCy + vDy) for vDx, vDy in vCorners])
 
 
+def shadowPath():
+	"""Tracé SVG de l'ombre longue. La bande à 45° est bornée par les deux points extrêmes du
+	bouclier dans la direction perpendiculaire (épaule droite ; point du bas gauche où le contour
+	est parallèle à la diagonale) ; elle passe sous le bouclier, qui en cache le reste."""
+	vShoulder = at(*kTopRight[3])
+	vCurve    = [mirror(vP) for vP in reversed(kBottom)]
+	vTangent  = min((bezier(vCurve, i / 4000)[0] for i in range(4001)), key=lambda vP: vP[0] - vP[1])
+	vFar      = kShadowReach
+	return polygon([vShoulder, (vShoulder[0] + vFar, vShoulder[1] + vFar), (vTangent[0] + vFar, vTangent[1] + vFar), vTangent])
+
+
 def shadow():
-	"""Ombre longue : copies du bouclier décalées à 45°."""
-	vShield = shield()
-	vCopies = ''.join(f'<path transform="translate({n(i * kShadowStep)} {n(i * kShadowStep)})" d="{vShield}"/>' for i in range(1, kShadowCount))
-	return f'<g fill="{kShadow}">{vCopies}</g>'
+	"""Ombre longue, plate, couleur du fond assombrie."""
+	return f'<path d="{shadowPath()}" fill="{kShadow}"/>'
 
 
 def subject(inCuts=True):
@@ -271,6 +285,32 @@ def vector():
 	)
 
 
+def kotlin():
+	"""Fichier Kotlin des tracés du logo (repère 0..100 de l'icône), lu par Logo.kt."""
+	vLines = [
+		'package fr.maubin.keeplus.ui.theme',
+		'',
+		'/*',
+		"\tTracés du logo « Ombre longue », dans le repère 0..100 de l'icône.",
+		'\tGénéré par ci/icone.py : ne pas modifier à la main.',
+		'*/',
+		'',
+		f'internal const val kLogoShield    = "{shield()}"\t// bouclier',
+		f'internal const val kLogoPlus      = "{plus()}"\t// « + » en creux',
+		f'internal const val kLogoStructure = "{structure()}"\t// ligne de structure en creux',
+		f'internal const val kLogoShadow    = "{shadowPath()}"\t// ombre longue',
+		f'internal const val kLogoRound     = {kRound}f\t\t// arrondi du carré (logo hors icône adaptative)',
+		f'internal const val kLogoLeft      = {kLeft}f\t\t// rectangle du bouclier : gauche, haut, largeur, hauteur',
+		f'internal const val kLogoTop       = {kTop}f',
+		f'internal const val kLogoWidth     = {kWidth}f',
+		f'internal const val kLogoHeight    = {kHeight}f',
+		f'internal const val kLogoGray      = 0xFF{kGray[1:]}\t// fond',
+		f'internal const val kLogoDark      = 0xFF{kShadow[1:]}\t// ombre',
+		f'internal const val kLogoCream     = 0xFF{kCream[1:]}\t// bouclier',
+	]
+	return '\n'.join(vLines) + '\n'
+
+
 def write(inPath, inBytes):
 	"""Écrit un fichier généré et l'annonce."""
 	os.makedirs(os.path.dirname(inPath), exist_ok=True)
@@ -280,7 +320,7 @@ def write(inPath, inBytes):
 
 
 def main():
-	"""Référence, icône adaptative Android, icône Windows."""
+	"""Référence, icône adaptative Android, icône Windows, tracés du logo pour l'appli."""
 	# Référence : zone visible seule, 1024 px.
 	vIcon = svg(icon(), 1024)
 	write(os.path.join(kDocs, 'icone-ombre-longue.svg'), vIcon.encode('utf-8'))
@@ -303,6 +343,10 @@ def main():
 	vIco  = {vSize: (vFull if vSize > kIcoBare else vBare).resize((vSize, vSize), Image.LANCZOS) for vSize in kIcoSizes}
 	write(os.path.join(kRoot, 'desktop', 'icons', 'keeplus.ico'), ico(vIco))
 	write(os.path.join(kRoot, 'desktop', 'src', 'main', 'resources', 'icone.png'), png(vFull.resize((kWindow, kWindow), Image.LANCZOS)))
+	write(os.path.join(kRoot, 'doc', 'images', 'logo.png'), png(vFull.resize((kReadme, kReadme), Image.LANCZOS)))
+
+	# Appli : tracés du logo pour Logo.kt.
+	write(kKt, kotlin().encode('utf-8'))
 
 
 if __name__ == '__main__':
