@@ -20,6 +20,12 @@ expect fun animationsEnabled(): Boolean
 expect fun settingsButtonScale(): Float
 
 /*
+	Autre appareil de la synchronisation, tel qu'écrit dans l'interface
+	(« mon PC », « mon téléphone ») : « PC » sur Android, « téléphone » sur PC.
+*/
+expect fun peerName(): String
+
+/*
 	Inclinaison de l'appareil, de -1 à 1 sur chaque axe, lissée, pour la
 	parallaxe de l'emblème ; null là où il n'y a pas de capteur (PC : la
 	parallaxe suit alors la souris).

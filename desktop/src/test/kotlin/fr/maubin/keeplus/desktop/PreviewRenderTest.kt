@@ -102,14 +102,29 @@ class PreviewRenderTest
 	}
 
 	/*
-		Accueil, création, déverrouillage (avec une erreur) et vague de la grille.
+		Accueil, création, déverrouillage (avec une erreur) et vague de la grille ;
+		appareils ouverts depuis l'accueil, pour recevoir le coffre du téléphone.
 	*/
 	@Test
 	fun renderKeyScreens()
 	{
-		render("accueil") { WelcomeScreen(null, false, {}, {}, {}, "C:\\Users\\camille\\AppData\\Roaming\\KeePlus") }
+		render("accueil") { WelcomeScreen(null, false, {}, {}, {}, "C:\\Users\\camille\\AppData\\Roaming\\KeePlus", {}, {}) }
+		val vRoot       = kotlin.io.path.createTempDirectory("keeplus").toFile()					// dossier d'essai, sans coffre
+		val vStore      = VaultStore(File(vRoot, "coffre.kdbx"))									// coffre absent
+		val vController = AppController(vStore, { null }).apply { showDevices = true }				// appli sur l'accueil, appareils ouverts
+		val vSync       = fr.maubin.keeplus.sync.PcSync(File(vRoot, "appareils.json"), vStore, "PC du salon", "test", { emptyList() }, { listOf("192.168.1.20") })	// synchronisation à l'arrêt
+		render("accueil-appareils") { fr.maubin.keeplus.ui.KeePlusApp(vController, inDevices = { DevicesPanel(vSync, inWaiting = true) {} }) }
+		File(vRoot, "verrouille").mkdirs()
+		File(vRoot, "verrouille/appareils.json").writeText(
+			"{\"deviceId\":\"pc\",\"phones\":[{\"id\":\"t1\",\"name\":\"Pixel 10\",\"key\":\"a2V5\",\"pairedAt\":0,\"lastSync\":1765790000000}," +
+				"{\"id\":\"t2\",\"name\":\"Galaxy S25\",\"key\":\"a2V5\",\"pairedAt\":0}]}"
+		)
+		val vLocked     = VaultStore(File(vRoot, "verrouille/coffre.kdbx")).also { runBlocking { it.create("Perso", "un mot de passe solide") } }	// coffre verrouillé
+		val vLockedApp  = AppController(vLocked, { null }).apply { showDevices = true }				// appli verrouillée, appareils ouverts
+		val vPaired     = fr.maubin.keeplus.sync.PcSync(File(vRoot, "verrouille/appareils.json"), vLocked, "PC du salon", "test", { emptyList() }, { emptyList() })	// deux téléphones appairés
+		render("verrouille-appareils") { fr.maubin.keeplus.ui.KeePlusApp(vLockedApp, inDevices = { DevicesPanel(vPaired) {} }) }
 		render("creation") { CreateScreen(null, false, {}, { _, _ -> null }, {}) }
-		render("deverrouillage") { UnlockScreen(null, "Mot de passe incorrect.", false, null, { null }, {}, {}) }
+		render("deverrouillage") { UnlockScreen(null, "Mot de passe incorrect.", false, null, { null }, {}, {}, inOnDevices = {}) }
 		render("vague") { KeyScreen(inGlow = 0.35f) { HeroTitle("Déverrouillez\n", "votre ", "coffre.") } }
 	}
 

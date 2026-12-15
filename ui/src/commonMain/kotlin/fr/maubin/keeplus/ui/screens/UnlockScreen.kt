@@ -40,31 +40,33 @@ private const val kFadeDelay  = 300														// départ de la dissipation ap
 	avant de le reprendre. Mot de passe faux : le champ tremble, double
 	vibration. Mot de passe juste : vibration courte, la grille s'illumine en
 	vague depuis le centre, puis la brume se dissipe vers le coffre ouvert.
-	inFileName : nom du fichier choisi ; null pour le coffre de l'appareil
-	inError    : message d'erreur de la dernière tentative ; null si aucun
-	inBusy     : ouverture en cours (Argon2)
-	inOnBack   : retour ; null s'il n'y en a pas
-	inOnUnlock : ouvre le coffre avec le mot de passe ; null en cas d'échec
-	inOnTyping : saisie reprise (efface l'erreur)
-	inOnDone   : coffre ouvert, à afficher (après l'animation)
-	inOnDemo   : ouvrir le coffre de démonstration ; null pour ne pas le proposer
-	inOnFinger : ouvre le coffre par l'empreinte (null si annulé) ; null si
-	             l'empreinte n'est pas active. Proposée d'emblée à l'affichage.
-	inReady    : écran prêt à agir (faux pendant l'animation d'ouverture) :
-	             l'empreinte et le clavier attendent
+	inFileName  : nom du fichier choisi ; null pour le coffre de l'appareil
+	inError     : message d'erreur de la dernière tentative ; null si aucun
+	inBusy      : ouverture en cours (Argon2)
+	inOnBack    : retour ; null s'il n'y en a pas
+	inOnUnlock  : ouvre le coffre avec le mot de passe ; null en cas d'échec
+	inOnTyping  : saisie reprise (efface l'erreur)
+	inOnDone    : coffre ouvert, à afficher (après l'animation)
+	inOnDemo    : ouvrir le coffre de démonstration ; null pour ne pas le proposer
+	inOnFinger  : ouvre le coffre par l'empreinte (null si annulé) ; null si
+	              l'empreinte n'est pas active. Proposée d'emblée à l'affichage.
+	inReady     : écran prêt à agir (faux pendant l'animation d'ouverture) :
+	              l'empreinte et le clavier attendent
+	inOnDevices : ouvrir les appareils (synchronisation sans ouvrir le coffre) ; null sans
 */
 @Composable
 fun UnlockScreen(
-	inFileName : String?,
-	inError    : String?,
-	inBusy     : Boolean,
-	inOnBack   : (() -> Unit)?,
-	inOnUnlock : suspend (CharSequence) -> Vault?,
-	inOnTyping : () -> Unit,
-	inOnDone   : (Vault) -> Unit,
-	inOnDemo   : (() -> Unit)? = null,
-	inOnFinger : (suspend () -> Vault?)? = null,
-	inReady    : Boolean                 = true
+	inFileName  : String?,
+	inError     : String?,
+	inBusy      : Boolean,
+	inOnBack    : (() -> Unit)?,
+	inOnUnlock  : suspend (CharSequence) -> Vault?,
+	inOnTyping  : () -> Unit,
+	inOnDone    : (Vault) -> Unit,
+	inOnDemo    : (() -> Unit)?           = null,
+	inOnFinger  : (suspend () -> Vault?)? = null,
+	inReady     : Boolean                 = true,
+	inOnDevices : (() -> Unit)?           = null
 )
 {
 	val vScope    = rememberCoroutineScope()												// ouverture et animations
@@ -163,6 +165,7 @@ fun UnlockScreen(
 		SilverButton(if (inBusy) "Ouverture…" else "Déverrouiller", ::submit, inEnabled = !inBusy && vPassword.text.isNotEmpty())
 		if (inOnFinger != null) GhostButton("Utiliser l'empreinte", { finger() }, inEnabled = !inBusy)
 		if (inOnBack != null && inFileName != null) TextLink("Choisir un autre fichier", inOnBack, Modifier.align(Alignment.CenterHorizontally))
+		if (inOnDevices != null) TextLink("Appareils et synchronisation", inOnDevices, Modifier.align(Alignment.CenterHorizontally))
 		if (inOnDemo != null) TextLink("Voir le coffre de démonstration", inOnDemo, Modifier.align(Alignment.CenterHorizontally))
 	}
 }

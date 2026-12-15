@@ -23,6 +23,11 @@ private const val kSmooth   = 0.12f													// lissage (part de la nouvelle 
 actual fun settingsButtonScale(): Float = 0.8f
 
 /*
+	Le téléphone se synchronise avec les PC.
+*/
+actual fun peerName(): String = "PC"
+
+/*
 	Animations du système : réglage « échelle de durée des animations ».
 */
 @Composable

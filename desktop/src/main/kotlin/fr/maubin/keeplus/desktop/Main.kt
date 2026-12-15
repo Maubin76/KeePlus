@@ -265,7 +265,7 @@ fun main(inArgs: Array<String>)
 						inOnHotkey = { vController.updateSettings(vController.settings.copy(quickHotkey = it)) }
 					)
 				},
-				inDevices    = { DevicesPanel(vSync) { vController.showDevices = false } }
+				inDevices    = { DevicesPanel(vSync, inWaiting = vController.screen == AppScreen.Welcome) { vController.showDevices = false } }
 			)
 		}
 	}

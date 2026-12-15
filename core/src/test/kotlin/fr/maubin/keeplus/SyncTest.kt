@@ -188,14 +188,90 @@ class SyncTest
 	}
 
 	/*
-		Appel du PC : le téléphone à l'écoute reçoit l'identifiant du PC ; un
-		message étranger est ignoré.
+		PC sans coffre (premier lancement, rien de créé) : appairé avec un
+		téléphone qui a déjà le coffre, il le reçoit au premier échange.
+	*/
+	@Test
+	fun pcWithoutVaultTakesPhoneVault() = runBlocking {
+		val vPcStore    = VaultStore(fFolder.root.resolve("pc/coffre.kdbx"))						// coffre du PC, absent
+		val vPhoneStore = VaultStore(fFolder.root.resolve("telephone/coffre.kdbx"))			// coffre du téléphone
+		assertNull(vPhoneStore.save(vPhoneStore.create("Coffre", kPassword).save(EntryDraft(title = "Gmail"))))
+		var vStoredBy   : String? = null															// téléphone qui a donné son coffre au PC
+		val vPc         = PcSync(
+			fFile      = fFolder.root.resolve("pc/appareils.json"),
+			fVault     = vPcStore,
+			fName      = "PC du bureau",
+			fVersion   = "test",
+			fNetworks  = { listOf(kHome) },
+			fAddresses = { listOf("127.0.0.1") },
+			fOnStored  = { vStoredBy = it },
+			fPort      = 0,
+			fBeacon    = 0,
+			fBind      = InetAddress.getLoopbackAddress()
+		)																							// PC
+		fPc = vPc
+		val vPhone      = PhoneSync(fFolder.root.resolve("telephone"), vPhoneStore, "Téléphone", "test")	// téléphone
+		vPc.startPairing()
+		assertNull(vPhone.pair(vPc.state.value.offer!!, kHome))
+		assertFalse(vPcStore.exists())
+		val vReport     = vPhone.syncAll { emptyList() }											// bilan
+		assertEquals(listOf("PC du bureau"), vReport.reached)
+		assertFalse(vReport.took)
+		assertEquals("Téléphone", vStoredBy)
+		assertArrayEquals(vPhoneStore.read(), vPcStore.read())
+		assertEquals(listOf("Gmail"), titles(vPcStore))
+	}
+
+	/*
+		Synchronisation avec un PC choisi : seul ce PC échange avec le
+		téléphone, l'autre PC appairé n'est pas contacté.
+	*/
+	@Test
+	fun syncWithChosenPc() = runBlocking {
+		val vPhoneStore = VaultStore(fFolder.root.resolve("telephone/coffre.kdbx"))			// coffre du téléphone
+		assertNull(vPhoneStore.save(vPhoneStore.create("Coffre", kPassword).save(EntryDraft(title = "Gmail"))))
+		val vPhone      = PhoneSync(fFolder.root.resolve("telephone"), vPhoneStore, "Téléphone", "test")	// téléphone
+		val vStores     = listOf("salon", "bureau").associateWith { VaultStore(fFolder.root.resolve("$it/coffre.kdbx")) }	// coffres des PC, absents
+		val vPcs        = vStores.map { (vName, vStore) ->
+			PcSync(
+				fFile      = fFolder.root.resolve("$vName/appareils.json"),
+				fVault     = vStore,
+				fName      = "PC du $vName",
+				fVersion   = "test",
+				fNetworks  = { listOf(kHome) },
+				fAddresses = { listOf("127.0.0.1") },
+				fPort      = 0,
+				fBeacon    = 0,
+				fBind      = InetAddress.getLoopbackAddress()
+			)
+		}																							// deux PC
+		try
+		{
+			for (vPc in vPcs)
+			{
+				vPc.startPairing()
+				assertNull(vPhone.pair(vPc.state.value.offer!!, kHome))
+			}
+			val vReport = vPhone.syncAll(vPcs[1].info().id) { emptyList() }						// bilan
+			assertEquals(listOf("PC du bureau"), vReport.reached)
+			assertFalse(vStores.getValue("salon").exists())
+			assertArrayEquals(vPhoneStore.read(), vStores.getValue("bureau").read())
+		}
+		finally
+		{
+			vPcs.forEach { it.stop() }
+		}
+	}
+
+	/*
+		Appel du PC : le téléphone à l'écoute reçoit l'identifiant du PC, et
+		celui du téléphone visé s'il y en a un ; un message étranger est ignoré.
 	*/
 	@Test
 	fun callReachesPhone()
 	{
-		val vCalls    = java.util.concurrent.LinkedBlockingQueue<String>()							// appels reçus
-		val vListener = SyncCallListener { vCalls.add(it) }										// téléphone à l'écoute
+		val vCalls    = java.util.concurrent.LinkedBlockingQueue<String>()							// appels reçus (PC/téléphone visé)
+		val vListener = SyncCallListener { inPc, inPhone -> vCalls.add("$inPc/${inPhone ?: "*"}") }	// téléphone à l'écoute
 		vListener.start(0, InetAddress.getLoopbackAddress())
 		try
 		{
@@ -204,8 +280,10 @@ class SyncTest
 				vSocket.send(java.net.DatagramPacket(vJunk, vJunk.size, InetAddress.getLoopbackAddress(), vListener.port))
 			}
 			callPhones("pc-42", listOf(InetAddress.getLoopbackAddress()), vListener.port, inRepeat = 1)
-			assertEquals("pc-42", vCalls.poll(2, java.util.concurrent.TimeUnit.SECONDS))
+			assertEquals("pc-42/*", vCalls.poll(2, java.util.concurrent.TimeUnit.SECONDS))
 			assertNull(vCalls.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS))
+			callPhones("pc-42", listOf(InetAddress.getLoopbackAddress()), vListener.port, inRepeat = 1, inPhoneId = "tel-7")
+			assertEquals("pc-42/tel-7", vCalls.poll(2, java.util.concurrent.TimeUnit.SECONDS))
 		}
 		finally
 		{

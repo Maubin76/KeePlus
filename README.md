@@ -122,6 +122,9 @@ flowchart LR
   T -- "coffre chiffré, canal AES-GCM" --> P2["PC du bureau"]
 ```
 
+- **Nouvel appareil** : pas besoin de créer un coffre. Sur l'accueil, « Récupérer le coffre de
+  mon PC » (ou « de mon téléphone ») ouvre l'appairage ; le coffre arrive tout seul, il ne
+  reste qu'à saisir son mot de passe maître.
 - **Seul le fichier chiffré circule**, octet pour octet, dans un canal lui-même chiffré par
   une clé propre à chaque téléphone. Il n'est jamais déchiffré en route.
 - **Un seul appareil a changé ?** L'autre reprend son coffre, même verrouillé.

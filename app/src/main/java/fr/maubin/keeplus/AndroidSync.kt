@@ -175,9 +175,18 @@ class AndroidSync private constructor(
 	private val fChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 4)					// coffre remplacé ou coffre en attente
 	private val fSaves   = MutableStateFlow(0)													// enregistrements du coffre par l'appli (compteur)
 	private var fFull    : Job? = null														// synchronisation complète en cours
-	private val fCalls   = SyncCallListener { inPcId ->
-		if (fEngine.peers().pcs.any { it.id == inPcId }) fScope.launch { syncFully() }
-	}																						// écoute des appels des PC appairés
+	private val fCalls   = SyncCallListener { inPcId, inPhoneId ->
+		val vForMe = inPhoneId == null || inPhoneId == fEngine.info().id							// appel à tous, ou à ce téléphone
+		if (vForMe && fEngine.peers().pcs.any { it.id == inPcId }) fScope.launch { syncFully(inPhoneId?.let { inPcId }) }
+	}																						// écoute des appels des PC appairés (un appel visé : échange avec ce PC seul)
+
+	/*
+		Vrai si l'appli peut fusionner un coffre en attente maintenant (coffre
+		ouvert à l'écran, réglé par l'activité) : la synchronisation complète
+		attend alors la fusion ; sinon elle s'arrête sur « fusion au prochain
+		déverrouillage ».
+	*/
+	var mergeReady: () -> Boolean = { false }
 
 	/*
 		État de la synchronisation.
@@ -257,24 +266,25 @@ class AndroidSync private constructor(
 
 	/*
 		Synchronisation complète, à la demande (bouton, appel d'un PC) : échange
-		avec chaque PC ; si un PC a aussi changé, attente de la fusion par
-		l'appli (coffre ouvert) et de son enregistrement, puis renvoi aussitôt.
-		Rend l'état final : « à jour », ou la raison (fusion au prochain
-		déverrouillage, PC injoignable…). Un second appel pendant la première
-		attend simplement son résultat.
+		avec chaque PC, ou avec un seul ; si un PC a aussi changé, attente de la
+		fusion par l'appli (coffre ouvert) et de son enregistrement, puis renvoi
+		aussitôt. Rend l'état final : « à jour », ou la raison (fusion au
+		prochain déverrouillage, PC injoignable…). Un second appel pendant la
+		première attend simplement son résultat.
+		inOnly : PC choisi ; null pour tous
 	*/
-	suspend fun syncFully(): PhoneStatus
+	suspend fun syncFully(inOnly: String? = null): PhoneStatus
 	{
 		val vJob = fFull?.takeIf { it.isActive } ?: fScope.launch {
 			val vSaves = fSaves.value																// enregistrements avant l'échange
-			if (sync() != PhoneStatus.Pending) return@launch
+			if (sync(inOnly) != PhoneStatus.Pending || !mergeReady()) return@launch
 			val vMerged = withTimeoutOrNull(kMergeWaitMs) {
 				fSaves.first { it > vSaves && fEngine.pending().isEmpty() }
 			}																						// fusion faite et enregistrée ; null sinon
 			if (vMerged != null)
 			{
 				fSoon?.cancel()
-				sync()
+				sync(inOnly)
 			}
 		}.also { fFull = it }																	// synchronisation complète
 		vJob.join()
@@ -300,9 +310,11 @@ class AndroidSync private constructor(
 	}
 
 	/*
-		Synchronise avec chaque PC joignable, seulement sur le réseau familial.
+		Synchronise avec chaque PC joignable, ou avec un seul, seulement sur le
+		réseau familial.
+		inOnly : PC choisi ; null pour tous
 	*/
-	suspend fun sync(): PhoneStatus =
+	suspend fun sync(inOnly: String? = null): PhoneStatus =
 		fLock.withLock {
 			withContext(Dispatchers.IO) {
 				val vPeers = fEngine.peers()																	// appareils
@@ -318,7 +330,7 @@ class AndroidSync private constructor(
 					else                                           ->
 					{
 						fStatus.value = PhoneStatus.Working
-						val vReport = fEngine.syncAll { discoverPcs() }										// bilan
+						val vReport = fEngine.syncAll(inOnly) { discoverPcs() }								// bilan
 						if (vReport.took || vReport.pending) fChanged.tryEmit(Unit)
 						when
 						{
