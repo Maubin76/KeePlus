@@ -197,8 +197,9 @@ jobs:
       - name: Contrôler le contenu du zip
         shell: bash
         run: |
-          mkdir -p controle && unzip -q desktop/build/distributions/KeePlus-*-windows.zip -d controle
-          test -f controle/KeePlus/KeePlus.exe || { echo "::error::KeePlus.exe absent du zip"; exit 1; }
+          # Python plutôt qu'unzip, absent de certaines images Windows de GitHub.
+          python -c "import glob, sys, zipfile; vZips = glob.glob('desktop/build/distributions/KeePlus-*-windows.zip'); sys.exit(0 if vZips and all('KeePlus/KeePlus.exe' in zipfile.ZipFile(z).namelist() for z in vZips) else 1)" \
+            || { echo "::error::KeePlus.exe absent du zip"; exit 1; }
 
       - name: Garder le zip
         uses: actions/upload-artifact@v7
