@@ -146,7 +146,10 @@ class AppController(
 )
 {
 	/*
-		Écran des appareils (synchronisation) affiché.
+		Écran des appareils (synchronisation) affiché : depuis le coffre
+		ouvert, depuis l'accueil pour recevoir le coffre d'un autre appareil
+		sans en créer un, ou depuis le déverrouillage pour synchroniser sans
+		ouvrir le coffre.
 	*/
 	var showDevices: Boolean by mutableStateOf(false)
 
@@ -261,10 +264,11 @@ class AppController(
 
 	/*
 		Vrai si la touche Retour a un sens : quitter l'édition, fermer la fiche,
-		quitter la création ou la reprise d'un coffre.
+		quitter la création ou la reprise d'un coffre, fermer les appareils
+		ouverts depuis l'accueil ou le déverrouillage.
 	*/
 	val canGoBack: Boolean
-		get() = screen == AppScreen.Create || screen is AppScreen.Import ||
+		get() = screen == AppScreen.Create || screen is AppScreen.Import || (screen == AppScreen.Welcome || screen == AppScreen.Locked) && showDevices ||
 			(screen is AppScreen.Opened && (selected != null || editing != null || showDevices || showSettings))
 
 	/*
@@ -606,8 +610,8 @@ class AppController(
 		Le coffre a peut-être été remplacé sur le disque par la synchronisation :
 		s'il est ouvert, il est relu avec sa clé (un nouveau mot de passe
 		maître, changé sur un autre appareil, verrouille le coffre) ; si
-		l'appareil n'avait pas de coffre, l'accueil laisse place au
-		déverrouillage.
+		l'appareil n'avait pas de coffre, l'accueil (ou la page des appareils
+		ouverte depuis l'accueil) laisse place au déverrouillage du coffre reçu.
 	*/
 	suspend fun reloadFromDisk()
 	{
@@ -615,7 +619,12 @@ class AppController(
 			val vOpened = screen as? AppScreen.Opened											// coffre ouvert
 			if (vOpened == null)
 			{
-				if (screen == AppScreen.Welcome && fStore.exists()) screen = AppScreen.Locked
+				if (screen == AppScreen.Welcome && fStore.exists())
+				{
+					showDevices = false
+					screen      = AppScreen.Locked
+					error       = "Coffre reçu d'un autre appareil : saisissez son mot de passe maître."
+				}
 				return@withLock
 			}
 			if (vOpened.demo) return@withLock
@@ -864,14 +873,16 @@ class AppController(
 	}
 
 	/*
-		Affiche le coffre ouvert (après l'animation de déverrouillage).
+		Affiche le coffre ouvert (après l'animation de déverrouillage), sans
+		page des appareils restée ouverte avant.
 		inVault : coffre ouvert
 	*/
 	fun open(inVault: Vault)
 	{
 		touch()
-		error  = null
-		screen = AppScreen.Opened(inVault)
+		error       = null
+		showDevices = false
+		screen      = AppScreen.Opened(inVault)
 	}
 
 	/*

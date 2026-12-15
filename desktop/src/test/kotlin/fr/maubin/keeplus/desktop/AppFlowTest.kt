@@ -119,6 +119,43 @@ class AppFlowTest
 	}
 
 	/*
+		Appareil sans coffre : les appareils s'ouvrent depuis l'accueil (Retour
+		les referme) ; le coffre reçu d'un autre appareil remplace l'accueil
+		par son déverrouillage, avec son propre mot de passe maître. Les
+		appareils s'ouvrent aussi depuis le déverrouillage, et se referment à
+		l'ouverture du coffre.
+	*/
+	@Test
+	fun vaultArrivesOnWelcome() = runBlocking {
+		val vFile       = fFolder.root.resolve("coffre.kdbx")									// coffre de l'appareil, absent
+		val vStore      = VaultStore(vFile)														// accès au coffre
+		val vController = AppController(vStore, { null })										// appli
+		assertEquals(AppScreen.Welcome, vController.screen)
+		vController.showDevices = true
+		assertTrue(vController.canGoBack)
+		vController.back()
+		assertEquals(false, vController.showDevices)
+		vController.showDevices = true
+		vController.reloadFromDisk()
+		assertEquals(AppScreen.Welcome, vController.screen)
+		val vOther = encodeVault(Vault(createVault("Perso", "celui du téléphone")).save(EntryDraft(title = "Banque")).database)	// coffre de l'autre appareil
+		assertTrue(vStore.replace(vOther, null))
+		vController.reloadFromDisk()
+		assertEquals(AppScreen.Locked, vController.screen)
+		assertEquals(false, vController.showDevices)
+		assertNotNull(vController.error)
+		vController.showDevices = true
+		assertTrue(vController.canGoBack)
+		vController.back()
+		assertEquals(false, vController.showDevices)
+		vController.showDevices = true
+		val vVault = vController.unlock("celui du téléphone")!!								// coffre reçu, ouvert
+		assertEquals(listOf("Banque"), vVault.items().map { it.title })
+		vController.open(vVault)
+		assertEquals(false, vController.showDevices)
+	}
+
+	/*
 		Reprise d'un coffre existant : un fichier quelconque est refusé, un
 		coffre KeePass est ouvert avec son mot de passe et devient celui de
 		l'appareil.

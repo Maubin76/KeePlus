@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="doc/logo/keeplus-logo.png" alt="Logo KeePlus" width="112">
+  <img src="doc/design/icones/icone-ombre-longue.png" alt="Icône KeePlus" width="112">
 </p>
 
 <h1 align="center">KeePlus</h1>
@@ -122,6 +122,9 @@ flowchart LR
   T -- "coffre chiffré, canal AES-GCM" --> P2["PC du bureau"]
 ```
 
+- **Nouvel appareil** : pas besoin de créer un coffre. Sur l'accueil, « Récupérer le coffre de
+  mon PC » (ou « de mon téléphone ») ouvre l'appairage ; le coffre arrive tout seul, il ne
+  reste qu'à saisir son mot de passe maître.
 - **Seul le fichier chiffré circule**, octet pour octet, dans un canal lui-même chiffré par
   une clé propre à chaque téléphone. Il n'est jamais déchiffré en route.
 - **Un seul appareil a changé ?** L'autre reprend son coffre, même verrouillé.
@@ -201,7 +204,8 @@ bash ci/polices.sh                    # polices Satoshi (non versionnées, voir 
 - **Visuels de ce README** : captures brutes avec
   `KEEPLUS_CAPTURES=1 ./gradlew :desktop:test --tests "*ReadmeScreenshotsTest*"` (et captures
   de l'émulateur pour le téléphone), puis `python ci/vitrines.py` les pose dans leurs cadres.
-- **Logo** : dessiné dans `ui/.../theme/Logo.kt` ; `LogoAssetsTest` régénère les icônes.
+- **Icône** : générée par `python ci/icone.py` (Android, Windows, référence dans `doc/design/icones`).
+- **Logo** (ouverture, écrans) : dessiné dans `ui/.../theme/Logo.kt` ; `LogoAssetsTest` régénère son image.
 - **Direction artistique** : [`DESIGN.md`](DESIGN.md) ; intentions du produit : [`PRODUCT.md`](PRODUCT.md).
 
 ## Polices

@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import fr.maubin.keeplus.autofill.VaultSession
 import fr.maubin.keeplus.settings.SettingsStore
 import fr.maubin.keeplus.ui.AppController
+import fr.maubin.keeplus.ui.AppScreen
 import fr.maubin.keeplus.ui.KeePlusApp
 import fr.maubin.keeplus.ui.PickedFile
 import fr.maubin.keeplus.ui.VaultFiles
@@ -103,6 +104,7 @@ class MainActivity : FragmentActivity(), VaultFiles
 			fUpdater   = AndroidUpdateInstaller(applicationContext)
 		)
 		fController.onDeleted = { fSync.forget() }
+		fSync.mergeReady      = { (fController.screen as? AppScreen.Opened)?.demo == false }
 		VaultSession.attach(fController)
 		registerReceiver(fScreenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
 		scheduleSync(this)
@@ -121,7 +123,7 @@ class MainActivity : FragmentActivity(), VaultFiles
 				KeePlusApp(
 					inController = fController,
 					inSettings   = { PhoneSettings(fSync.fStore, fController) },
-					inDevices    = { DevicesScreen(fSync) { fController.showDevices = false } }
+					inDevices    = { DevicesScreen(fSync, inWaiting = fController.screen == AppScreen.Welcome) { fController.showDevices = false } }
 				)
 				if (vIntro) LaunchIntro(inOnFaded = { fController.introPlaying = false }, inOnDone = { vIntro = false })
 			}
@@ -169,6 +171,7 @@ class MainActivity : FragmentActivity(), VaultFiles
 	override fun onDestroy()
 	{
 		VaultSession.detach(fController)
+		fSync.mergeReady = { false }
 		unregisterReceiver(fScreenOff)
 		super.onDestroy()
 	}

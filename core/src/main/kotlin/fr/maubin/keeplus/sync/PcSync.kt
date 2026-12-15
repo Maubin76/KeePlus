@@ -180,17 +180,22 @@ class PcSync(
 	}
 
 	/*
-		Appelle les téléphones appairés : ceux qui ont KeePlus ouvert à l'écran
-		se synchronisent aussitôt (voir callPhones). Rend faux si le PC
-		n'écoute pas (hors du réseau de la maison) : un téléphone ne pourrait
-		pas le joindre.
-		inPort : port d'écoute des téléphones
+		Appelle les téléphones appairés, ou un seul : ceux qui ont KeePlus
+		ouvert à l'écran se synchronisent aussitôt (voir callPhones). Rend faux
+		si le PC n'écoute pas (hors du réseau de la maison) : un téléphone ne
+		pourrait pas le joindre.
+		inPort    : port d'écoute des téléphones
+		inPhoneId : téléphone visé ; null pour tous
 	*/
-	fun callPhones(inPort: Int = kCallPort): Boolean
+	fun callPhones(
+		inPort    : Int     = kCallPort,
+		inPhoneId : String? = null
+	): Boolean
 	{
 		if (fServer == null) return false
-		val vPhones = fState.value.phones.mapNotNull { vPhone -> vPhone.lastAddress?.let { runCatching { InetAddress.getByName(it) }.getOrNull() } }	// dernières adresses connues
-		sendCall(info().id, broadcastAddresses() + vPhones, inPort)
+		val vPhones = fState.value.phones.filter { inPhoneId == null || it.id == inPhoneId }	// téléphones appelés
+		val vKnown  = vPhones.mapNotNull { vPhone -> vPhone.lastAddress?.let { runCatching { InetAddress.getByName(it) }.getOrNull() } }	// dernières adresses connues
+		sendCall(info().id, broadcastAddresses() + vKnown, inPort, inPhoneId = inPhoneId)
 		return true
 	}
 

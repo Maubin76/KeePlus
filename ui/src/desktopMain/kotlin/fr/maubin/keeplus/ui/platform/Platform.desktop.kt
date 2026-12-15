@@ -10,6 +10,11 @@ import androidx.compose.ui.geometry.Offset
 actual fun settingsButtonScale(): Float = 1f
 
 /*
+	Le PC se synchronise avec le téléphone.
+*/
+actual fun peerName(): String = "téléphone"
+
+/*
 	Animations toujours actives sur PC.
 */
 @Composable

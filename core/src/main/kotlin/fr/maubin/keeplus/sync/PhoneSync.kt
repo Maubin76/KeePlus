@@ -160,16 +160,20 @@ class PhoneSync(
 	}
 
 	/*
-		Synchronise avec chaque PC appairé joignable.
+		Synchronise avec chaque PC appairé joignable, ou avec un seul.
+		inOnly     : PC choisi ; null pour tous
 		inDiscover : recherche des PC sur le réseau local (seulement si une adresse connue ne répond pas)
 	*/
-	fun syncAll(inDiscover: () -> List<FoundPc>): SyncReport
+	fun syncAll(
+		inOnly     : String?             = null,
+		inDiscover : () -> List<FoundPc>
+	): SyncReport
 	{
 		val vFound   by lazy { runCatching { inDiscover() }.getOrDefault(emptyList()) }		// PC trouvés sur le réseau local
 		val vReached = mutableListOf<String>()														// PC joints
 		val vErrors  = mutableListOf<String>()														// échecs
 		var vTook    = false																		// coffre remplacé
-		for (vPc in load().pcs)
+		for (vPc in load().pcs.filter { inOnly == null || it.id == inOnly })
 		{
 			val vKey    = fromBase64(vPc.key) ?: continue											// clé de la paire
 			val vClient = LinkClient(info(), fNow)													// client

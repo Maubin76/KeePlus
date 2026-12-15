@@ -59,15 +59,18 @@ private val kWhen = DateTimeFormatter.ofPattern("d MMMM 'à' HH:mm", Locale.FREN
 
 /*
 	Page Appareils du téléphone : état de la synchronisation et
-	synchronisation complète à la demande, PC appairés,
+	synchronisation complète à la demande (avec tous les PC, ou un PC
+	choisi), PC appairés,
 	appairage d'un PC (autorisation de localisation pour reconnaître le
 	Wi-Fi, puis lecture du QR code), réseaux de la maison, interrupteur.
 	inSync    : synchronisation du téléphone
+	inWaiting : le téléphone n'a pas encore de coffre : il attend celui d'un PC
 	inOnClose : fermer la page
 */
 @Composable
 fun DevicesScreen(
 	inSync    : AndroidSync,
+	inWaiting : Boolean = false,
 	inOnClose : () -> Unit
 )
 {
@@ -81,7 +84,7 @@ fun DevicesScreen(
 	var vError   by remember { mutableStateOf<String?>(null) }									// échec de l'appairage
 	var vBusy    by remember { mutableStateOf(false) }											// appairage en cours
 	var vRemove  by remember { mutableStateOf<PairedPc?>(null) }								// PC à retirer
-	var vSyncing by remember { mutableStateOf(false) }											// synchronisation complète en cours
+	var vSyncing by remember { mutableStateOf<String?>(null) }									// synchronisation complète en cours : "" avec tous les PC, sinon le PC choisi ; null sans
 	val vAskWifi = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vGranted ->
 		if (vGranted) vScan = true else vError = "Sans la localisation, KeePlus ne peut pas reconnaître le Wi-Fi de la maison."
 	}																						// autorisation de lire le nom du Wi-Fi
@@ -94,6 +97,18 @@ fun DevicesScreen(
 		vMessage = null
 		if (vContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) vScan = true
 		else vAskWifi.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+	}
+	val vBusySync = vSyncing != null || vStatus == PhoneStatus.Working							// synchronisation en cours
+	/*
+		Synchronisation complète, avec tous les PC ou un seul ; sans effet si
+		une synchronisation est déjà en cours.
+		inPc : PC choisi ; null pour tous
+	*/
+	fun syncNow(inPc: String?)
+	{
+		if (vBusySync) return
+		vSyncing = inPc ?: ""
+		vScope.launch { inSync.syncFully(inPc); vSyncing = null }
 	}
 	Column(
 		Modifier
@@ -109,13 +124,17 @@ fun DevicesScreen(
 			IconAction(LineIcons.Back, "Retour", inOnClose, inTint = KeeColors.text)
 			BasicText("Appareils", Modifier.weight(1f).padding(start = 4.dp), style = vType.headline)
 		}
+		if (inWaiting) BasicText("Appairez le PC qui a votre coffre : il arrivera ici tout seul, puis KeePlus vous demandera son mot de passe maître.", style = vType.body)
 		statusText(vStatus)?.let { BasicText(it, style = vType.bodySmall.copy(color = if (vStatus is PhoneStatus.Failed) KeeColors.danger else KeeColors.textMuted)) }
 		if (vPeers.enabled && vPeers.pcs.isNotEmpty())
 		{
-			GhostButton(if (vSyncing || vStatus == PhoneStatus.Working) "Synchronisation…" else "Synchroniser maintenant", {
-				vSyncing = true
-				vScope.launch { inSync.syncFully(); vSyncing = false }
-			}, inEnabled = !vSyncing && vStatus != PhoneStatus.Working)
+			val vLabel = when
+			{
+				vSyncing == "" || vSyncing == null && vStatus == PhoneStatus.Working -> "Synchronisation…"
+				vPeers.pcs.size > 1                                                  -> "Synchroniser avec tous les PC"
+				else                                                                 -> "Synchroniser maintenant"
+			}																						// texte du bouton
+			GhostButton(vLabel, { syncNow(null) }, inEnabled = !vBusySync)
 		}
 
 		Section("PC") {
@@ -127,8 +146,9 @@ fun DevicesScreen(
 					Spacer(Modifier.width(14.dp))
 					Column(Modifier.weight(1f)) {
 						OneLine(vPc.name, vType.title)
-						OneLine(vPc.lastSync?.let { "Synchronisé le " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kWhen) } ?: "Jamais synchronisé", vType.bodySmall)
+						OneLine(if (vSyncing == vPc.id) "Synchronisation…" else vPc.lastSync?.let { "Synchronisé le " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kWhen) } ?: "Jamais synchronisé", vType.bodySmall)
 					}
+					if (vPeers.enabled) IconAction(LineIcons.Sync, "Synchroniser avec ${vPc.name}", { syncNow(vPc.id) }, inTint = if (vBusySync) KeeColors.textFaint else KeeColors.textMuted)
 					IconAction(LineIcons.Trash, "Retirer ${vPc.name}", { vRemove = vPc })
 				}
 			}

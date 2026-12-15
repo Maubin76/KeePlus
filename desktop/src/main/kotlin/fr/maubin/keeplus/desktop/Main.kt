@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Notification
@@ -35,7 +36,6 @@ import fr.maubin.keeplus.desktop.update.DesktopUpdateInstaller
 import fr.maubin.keeplus.desktop.update.appFolder
 import fr.maubin.keeplus.desktop.update.appVersion
 import fr.maubin.keeplus.desktop.update.cleanLeftover
-import fr.maubin.keeplus.ui.theme.logoImage
 import fr.maubin.keeplus.sync.PcSync
 import fr.maubin.keeplus.settings.SettingsStore
 import fr.maubin.keeplus.vault.VaultBackups
@@ -47,6 +47,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.skia.Image
 import java.awt.Dimension
 import java.awt.FileDialog
 import java.awt.Frame
@@ -62,6 +63,13 @@ import kotlin.system.exitProcess
 */
 fun dataDir(): File =
 	System.getenv("APPDATA")?.let { File(it, "KeePlus") } ?: File(System.getProperty("user.home"), ".keeplus")
+
+/*
+	Icône de l'appli pour la fenêtre et la zone de notification : carré
+	arrondi généré par ci/icone.py, comme le .ico de l'exécutable.
+*/
+fun appIcon(): BitmapPainter =
+	BitmapPainter(Image.makeFromEncoded(DesktopFiles::class.java.getResourceAsStream("/icone.png")!!.use { it.readBytes() }).toComposeImageBitmap())
 
 /*
 	Sélecteurs de fichiers du PC : boîte de dialogue « Ouvrir » de Windows,
@@ -159,7 +167,7 @@ fun main(inArgs: Array<String>)
 		}
 		val vWindow     = rememberWindowState(size = DpSize(1200.dp, 780.dp), position = WindowPosition.Aligned(Alignment.Center))	// fenêtre
 		val vTray       = rememberTrayState()													// icône de la zone de notification
-		val vIcon       = remember { BitmapPainter(logoImage(64)) }								// logo
+		val vIcon       = remember { appIcon() }												// icône de l'appli
 		var vVisible    by remember { mutableStateOf(!vStartup) }								// fenêtre affichée (cachée au démarrage avec Windows)
 		var vTold       by remember { mutableStateOf(false) }									// notification « toujours là » déjà montrée
 		val vShow       by vInstance.requests.collectAsState()									// demandes d'une seconde instance
@@ -257,7 +265,7 @@ fun main(inArgs: Array<String>)
 						inOnHotkey = { vController.updateSettings(vController.settings.copy(quickHotkey = it)) }
 					)
 				},
-				inDevices    = { DevicesPanel(vSync) { vController.showDevices = false } }
+				inDevices    = { DevicesPanel(vSync, inWaiting = vController.screen == AppScreen.Welcome) { vController.showDevices = false } }
 			)
 		}
 	}

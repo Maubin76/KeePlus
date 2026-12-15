@@ -59,13 +59,16 @@ private const val kCallWaitMs = 25_000L													// attente de la réponse de
 /*
 	Page Appareils du PC : état de l'écoute, téléphones appairés,
 	synchronisation à la demande (appel des téléphones qui ont KeePlus
-	ouvert), appairage d'un téléphone par QR code, réseaux de la maison.
+	ouvert, ou d'un téléphone choisi), appairage d'un téléphone par QR code,
+	réseaux de la maison.
 	inSync    : synchronisation du PC
+	inWaiting : le PC n'a pas encore de coffre : il attend celui du téléphone
 	inOnClose : fermer la page
 */
 @Composable
 fun DevicesPanel(
 	inSync    : PcSync,
+	inWaiting : Boolean = false,
 	inOnClose : () -> Unit
 )
 {
@@ -74,40 +77,45 @@ fun DevicesPanel(
 	val vScope   = rememberCoroutineScope()													// actions (réseau, fichiers)
 	var vRemove  by remember { mutableStateOf<PairedPhone?>(null) }							// téléphone à retirer
 	var vNow     by remember { mutableStateOf(System.currentTimeMillis()) }					// horloge du compte à rebours
-	var vCalling by remember { mutableStateOf(false) }											// appel des téléphones en cours
+	var vCalling by remember { mutableStateOf<String?>(null) }									// appel en cours : "" à tous les téléphones, sinon le téléphone choisi ; null sans
 	var vSynced  by remember { mutableStateOf<String?>(null) }									// verdict : à jour
 	var vMissed  by remember { mutableStateOf<String?>(null) }									// verdict : pas à jour, et pourquoi
 	/*
-		Appelle les téléphones, puis attend qu'un téléphone ait échangé son
-		coffre avec le PC et donne le verdict : à jour, fusion en attente sur
-		le téléphone, ou aucune réponse.
+		Appelle les téléphones, ou un téléphone choisi, puis attend qu'un
+		téléphone appelé ait échangé son coffre avec le PC et donne le
+		verdict : à jour, fusion en attente sur le téléphone, ou aucune
+		réponse. Sans effet si un appel est déjà en cours.
+		inPhone : téléphone choisi ; null pour tous
 	*/
-	fun syncNow()
+	fun syncNow(inPhone: PairedPhone?)
 	{
-		vCalling = true
+		if (vCalling != null) return
+		vCalling = inPhone?.id ?: ""
 		vSynced  = null
 		vMissed  = null
 		vScope.launch {
-			val vStart = System.currentTimeMillis()													// début de l'appel
-			if (!withContext(Dispatchers.IO) { inSync.callPhones() })
+			val vStart  = System.currentTimeMillis()													// début de l'appel
+			val vCalled = { inId: String -> inPhone == null || inId == inPhone.id }						// téléphone appelé
+			if (!withContext(Dispatchers.IO) { inSync.callPhones(inPhoneId = inPhone?.id) })
 			{
 				vMissed  = "Le PC n'est pas sur le Wi-Fi de la maison : aucun téléphone ne peut le joindre."
-				vCalling = false
+				vCalling = null
 				return@launch
 			}
-			withTimeoutOrNull(kCallWaitMs) { inSync.state.first { vState -> vState.last.values.any { it.at >= vStart && it.upToDate } } }
+			withTimeoutOrNull(kCallWaitMs) { inSync.state.first { vState -> vState.last.any { vCalled(it.key) && it.value.at >= vStart && it.value.upToDate } } }
 			delay(1_500)
-			val vLast   = inSync.state.value.let { vState -> vState.phones.mapNotNull { vPhone -> vState.last[vPhone.id]?.takeIf { it.at >= vStart }?.let { vPhone.name to it } } }	// réponses à l'appel
+			val vLast   = inSync.state.value.let { vState -> vState.phones.filter { vCalled(it.id) }.mapNotNull { vPhone -> vState.last[vPhone.id]?.takeIf { it.at >= vStart }?.let { vPhone.name to it } } }	// réponses à l'appel
 			val vReady  = vLast.filter { it.second.upToDate }.map { it.first }							// téléphones à jour
 			val vLate   = vLast.filter { !it.second.upToDate }.map { it.first }							// téléphones qui doivent fusionner
 			vSynced  = vReady.takeIf { it.isNotEmpty() }?.let { "À jour avec ${it.joinToString(", ")}." }
 			vMissed  = when
 			{
-				vLate.isNotEmpty() -> "${vLate.joinToString(", ")} : modifications des deux côtés, à fusionner. Déverrouillez KeePlus sur le téléphone."
-				vReady.isEmpty()   -> "Aucun téléphone n'a répondu : ouvrez KeePlus sur le téléphone, connecté au Wi-Fi de la maison."
-				else               -> null
+				vLate.isNotEmpty()  -> "${vLate.joinToString(", ")} : modifications des deux côtés, à fusionner. Déverrouillez KeePlus sur le téléphone."
+				vReady.isNotEmpty() -> null
+				inPhone != null     -> "« ${inPhone.name} » n'a pas répondu : ouvrez KeePlus sur ce téléphone, connecté au Wi-Fi de la maison."
+				else                -> "Aucun téléphone n'a répondu : ouvrez KeePlus sur le téléphone, connecté au Wi-Fi de la maison."
 			}
-			vCalling = false
+			vCalling = null
 		}
 	}
 	LaunchedEffect(vState.offer) {
@@ -130,6 +138,7 @@ fun DevicesPanel(
 			IconAction(LineIcons.Back, "Retour", inOnClose, inTint = KeeColors.text)
 			BasicText("Appareils", Modifier.weight(1f).padding(start = 4.dp), style = vType.headline)
 		}
+		if (inWaiting) BasicText("Appairez le téléphone qui a votre coffre : il arrivera ici tout seul, puis KeePlus vous demandera son mot de passe maître.", style = vType.body)
 		statusText(vState.running, vState.onHome, vState.phones.isNotEmpty(), vState.networks)?.let { BasicText(it, style = vType.bodySmall) }
 		ErrorLine(vState.error)
 
@@ -142,8 +151,9 @@ fun DevicesPanel(
 					Spacer(Modifier.width(14.dp))
 					Column(Modifier.weight(1f)) {
 						OneLine(vPhone.name, vType.title)
-						OneLine(vPhone.lastSync?.let { "Synchronisé le " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kWhen) } ?: "Jamais synchronisé", vType.bodySmall)
+						OneLine(if (vCalling == vPhone.id) "Synchronisation…" else vPhone.lastSync?.let { "Synchronisé le " + Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kWhen) } ?: "Jamais synchronisé", vType.bodySmall)
 					}
+					IconAction(LineIcons.Sync, "Synchroniser avec ${vPhone.name}", { syncNow(vPhone) }, inTint = if (vCalling != null) KeeColors.textFaint else KeeColors.textMuted)
 					IconAction(LineIcons.Trash, "Retirer ${vPhone.name}", { vRemove = vPhone })
 				}
 			}
@@ -151,7 +161,13 @@ fun DevicesPanel(
 			{
 				vSynced?.let { BasicText(it, style = vType.body.copy(color = KeeColors.success)) }
 				ErrorLine(vMissed)
-				GhostButton(if (vCalling) "Synchronisation…" else "Synchroniser maintenant", ::syncNow, inEnabled = !vCalling)
+				val vLabel = when
+				{
+					vCalling == ""         -> "Synchronisation…"
+					vState.phones.size > 1 -> "Synchroniser avec tous les téléphones"
+					else                   -> "Synchroniser maintenant"
+				}																							// texte du bouton
+				GhostButton(vLabel, { syncNow(null) }, inEnabled = vCalling == null)
 			}
 			val vOffer = vState.offer																	// offre affichée
 			if (vOffer != null)
