@@ -78,7 +78,7 @@ radii:
   card: "20dp"
   field: "16dp"
   monogram: "12dp"
-  logo: "10dp"
+  logo: "20%"
 ---
 
 # KeePlus — direction artistique
@@ -103,12 +103,14 @@ Du noir profond et de l'argent : une brume grise descend du haut de l'écran sur
 Il s'applique à l'**accueil, au déverrouillage et à l'appairage**. Il se compose de trois couches :
 1. **Brume** : dégradé vertical de `mist-top` (en haut) vers `mist-mid` (vers 40 %), puis `void` (à partir de 70 %).
 2. **Grille** : traits de 1 px en `grid-line`, avec un pas de 48 dp, estompés vers le bas.
-3. **Emblème** : le bouclier en `emblem`, très agrandi (environ 1,6 fois la largeur de l'écran), décentré à droite, flou de 24 à 40 dp, coupé par les bords. Un grain léger (environ 3 %) couvre l'ensemble.
+3. **Emblème** : le bouclier du logo (évidé de ses creux) en `emblem`, très agrandi (environ 1,6 fois la largeur de l'écran), décentré à droite, flou de 24 à 40 dp, coupé par les bords. Un grain léger (environ 3 %) couvre l'ensemble.
 
 Les **écrans de travail** (liste, fiche, édition, réglages) ont un fond `ground` uni et seulement un léger dégradé de brume sur les 120 premiers dp, pour la lisibilité.
 
 ## Logo
-Un **bouclier** plein, évidé d'un « + », dans un carré arrondi argenté (rayon `logo`). Le logo apparaît en petit en haut à gauche des écrans clés, à côté du mot « KeePlus » en `title`.
+Style **« Ombre longue »**, le même que l'icône de l'appli : un **bouclier** crème (`#F4F2EE`) à tête pointue, avec un « + » et une ligne de structure parallèle au bord droit en creux, et une ombre plate à 45° vers le bas à droite (`#36363A`), sur un carré arrondi gris (`#45454A`, rayon `logo`, soit 20 % du côté). Trois aplats seulement : ni dégradé, ni reflet, ni contour. En très petit (24 px et moins), les creux sont omis plutôt qu'épaissis.
+
+Le logo apparaît en haut à gauche des écrans clés, à côté du mot « KeePlus » en `title`, en tête des cartes de saisie et dans la fenêtre de mise à jour. Ses tracés et toutes les icônes (Android, Windows) sont générés par `ci/icone.py` ; la référence est dans `doc/design/icones`.
 
 ## Composants
 - **Bouton principal** : pilule pleine largeur, dégradé vertical `silver-light` → `silver-dark`, liseré clair de 1 px en haut, texte `silver-ink` en `label`. Un seul par écran.

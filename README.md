@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="doc/design/icones/icone-ombre-longue.png" alt="Icône KeePlus" width="112">
+  <img src="doc/images/logo.png" alt="Logo KeePlus" width="112">
 </p>
 
 <h1 align="center">KeePlus</h1>
@@ -137,16 +137,6 @@ flowchart LR
 - **Seulement à la maison** : hors des réseaux enregistrés, rien n'est tenté, et le PC
   n'écoute pas.
 
-## Une ouverture qui a du poids
-
-<p align="center">
-  <img src="doc/images/ouverture.png" alt="L'animation d'ouverture : le bouclier tombe, s'écrase et se grave dans la plaque de métal" width="100%">
-</p>
-
-Au lancement sur Android, l'écran devient une plaque d'aluminium brossé ; le bouclier
-tombe, s'écrase avec une vibration sourde et se grave dans le métal, puis laisse place
-au déverrouillage.
-
 ## Sécurité
 
 Le détail, expliqué sans prérequis et en schémas : [**la cryptographie de KeePlus**](doc/CRYPTOGRAPHIE.md).
@@ -204,8 +194,8 @@ bash ci/polices.sh                    # polices Satoshi (non versionnées, voir 
 - **Visuels de ce README** : captures brutes avec
   `KEEPLUS_CAPTURES=1 ./gradlew :desktop:test --tests "*ReadmeScreenshotsTest*"` (et captures
   de l'émulateur pour le téléphone), puis `python ci/vitrines.py` les pose dans leurs cadres.
-- **Icône** : générée par `python ci/icone.py` (Android, Windows, référence dans `doc/design/icones`).
-- **Logo** (ouverture, écrans) : dessiné dans `ui/.../theme/Logo.kt` ; `LogoAssetsTest` régénère son image.
+- **Icône et logo** : `python ci/icone.py` génère les icônes (Android, Windows, logo du README,
+  référence dans `doc/design/icones`) et les tracés du logo dessiné par l'appli (`ui/.../theme/LogoShape.kt`).
 - **Direction artistique** : [`DESIGN.md`](DESIGN.md) ; intentions du produit : [`PRODUCT.md`](PRODUCT.md).
 
 ## Polices

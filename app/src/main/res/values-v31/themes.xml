@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<!-- Android 12 et plus : écran de lancement du système gris uni, sans icône ; l'animation
-	     d'ouverture de l'appli prend le relais sur le même gris. -->
+	<!-- Android 12 et plus : écran de lancement du système avec l'icône de l'appli sur le gris de
+	     son fond ; fenêtre sombre ensuite, comme les écrans. -->
 	<style name="Theme.KeePlus" parent="android:Theme.Material.NoActionBar">
-		<item name="android:windowBackground">@color/metal</item>
-		<item name="android:windowSplashScreenBackground">@color/metal</item>
-		<item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_vide</item>
+		<item name="android:windowBackground">@color/ground</item>
+		<item name="android:windowSplashScreenBackground">@color/icone</item>
 	</style>
 
 	<!-- Écran de l'auto-remplissage : fenêtre transparente (un remplissage immédiat ne montre rien),

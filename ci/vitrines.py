@@ -2,7 +2,7 @@
 des cadres de téléphone ou de fenêtre, à la manière des présentations produit.
 
 Entrées :
-- build/captures : rendus hors écran de l'appli (PC, déverrouillage, ouverture)
+- build/captures : rendus hors écran de l'appli (PC, déverrouillage)
   KEEPLUS_CAPTURES=1 ./gradlew :desktop:test --tests "*ReadmeScreenshotsTest*"
 - build/captures/telephone : captures de l'émulateur Android (barre d'état en
   mode démo, 9:41), protection contre les captures levée le temps de la prise :
@@ -185,11 +185,3 @@ vCanvas = background(3200, 2100)
 vWin    = window(Image.open(kRaw + 'pc-appairage.png'), 2700)
 place(vCanvas, vWin, 250, 160, 30, 70)
 save(vCanvas, 'pc-appairage.png')
-
-# 7. Ouverture : les trois temps de l'animation dans des téléphones.
-vCanvas = background(3200, 2050)
-for vIndex in range(3):
-	vFrame = add_status(Image.open(kRaw + 'ouverture-%d.png' % (vIndex + 1)).convert('RGB'), False)
-	vItem  = phone(vFrame, 820)
-	place(vCanvas, vItem, 190 + vIndex * 1000, 140 + (0 if vIndex == 1 else 60), 110)
-save(vCanvas, 'ouverture.png')
